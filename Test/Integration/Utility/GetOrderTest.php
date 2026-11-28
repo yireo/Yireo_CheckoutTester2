@@ -201,6 +201,39 @@ class GetOrderTest extends TestCase
     }
 
     /**
+     * @magentoDataFixture Magento/Sales/_files/order_list.php
+     */
+    public function testGetResetsSourceAndTrustBetweenCalls()
+    {
+        $this->setCreatedAtOfOrders();
+        $target = $this->getTarget();
+
+        $this->getRequest()->setParam('order_id', 'abc');
+        $target->get();
+        $this->assertFalse($target->isTrustedSource());
+
+        $this->resetRequestParams();
+        $this->assertSame('100000002', $target->get()->getIncrementId());
+        $this->assertSame(GetOrder::SOURCE_LATEST, $target->getSource());
+        $this->assertTrue($target->isTrustedSource());
+    }
+
+    /**
+     * @magentoDataFixture Magento/Sales/_files/order_list.php
+     */
+    public function testGetTreatsArrayAsExpiresAsUntrusted()
+    {
+        $this->setCreatedAtOfOrders();
+        $expires = time() + 3600;
+        $this->setSignedOrderIdInRequest($this->getOrderId('100000001'), $expires);
+        $this->getRequest()->setParam('expires', [(string)$expires]);
+
+        $target = $this->getTarget();
+        $this->assertSame('100000002', $target->get()->getIncrementId());
+        $this->assertFalse($target->isTrustedSource());
+    }
+
+    /**
      * @magentoDbIsolation enabled
      */
     public function testGetReturnsEmptyOrderWithoutOrders()

@@ -88,6 +88,28 @@ class ConfigTest extends TestCase
         $this->assertSame(true, $target->enabled());
     }
 
+    public function testEnabledInProductionModeWhenOnlyInDevModeIsNotSet()
+    {
+        $this->setScopeConfigValue('checkouttester2/settings/enabled', 1);
+
+        $target = $this->getTargetObject(State::MODE_PRODUCTION);
+        $this->assertSame(true, $target->enabled());
+    }
+
+    public function testIsDeveloperMode()
+    {
+        $this->assertSame(true, $this->getTargetObject(State::MODE_DEVELOPER)->isDeveloperMode());
+        $this->assertSame(false, $this->getTargetObject(State::MODE_PRODUCTION)->isDeveloperMode());
+        $this->assertSame(false, $this->getTargetObject(State::MODE_DEFAULT)->isDeveloperMode());
+    }
+
+    public function testGetTrustedProxies()
+    {
+        $this->setScopeConfigValue('checkouttester2/settings/trusted_proxies', '10.0.0.1,10.0.0.2', 'default');
+        $target = $this->getTargetObject();
+        $this->assertSame('10.0.0.1,10.0.0.2', $target->getTrustedProxies());
+    }
+
     public function testDisabledInDeveloperMode()
     {
         $this->setScopeConfigValue('checkouttester2/settings/enabled', 0);

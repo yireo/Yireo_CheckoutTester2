@@ -3,6 +3,7 @@
 namespace Yireo\CheckoutTester2\Test\Integration\Controller\Adminhtml;
 
 use Magento\Config\Model\Config as ConfigModel;
+use Magento\Config\Model\ResourceModel\Config\Data\CollectionFactory as ConfigDataCollectionFactory;
 use Magento\Framework\Acl\Builder as AclBuilder;
 use Magento\Framework\Exception\LocalizedException;
 use Magento\Framework\View\LayoutInterface;
@@ -185,6 +186,65 @@ class ConfigSectionTest extends AbstractBackendController
         $this->expectException(LocalizedException::class);
         $this->expectExceptionMessage('The wildcard "*" is only allowed');
         $this->saveSettings(['only_in_dev_mode' => ['value' => '0'], 'ip' => ['value' => '*']]);
+    }
+
+    /**
+     * @magentoDbIsolation enabled
+     */
+    public function testSavingValidIpAddressesPersistsValue()
+    {
+        $this->saveSettings([
+            'enabled' => ['value' => '1'],
+            'ip' => ['value' => '127.0.0.1, 2001:db8::1'],
+            'trusted_proxies' => ['value' => '10.0.0.1'],
+        ]);
+
+        $this->assertSame('127.0.0.1, 2001:db8::1', $this->getSavedValue('checkouttester2/settings/ip'));
+        $this->assertSame('10.0.0.1', $this->getSavedValue('checkouttester2/settings/trusted_proxies'));
+    }
+
+    /**
+     * @magentoDbIsolation enabled
+     */
+    public function testSavingWildcardWithOnlyInDevModeSucceeds()
+    {
+        $this->saveSettings([
+            'enabled' => ['value' => '1'],
+            'only_in_dev_mode' => ['value' => '1'],
+            'ip' => ['value' => '*'],
+        ]);
+
+        $this->assertSame('*', $this->getSavedValue('checkouttester2/settings/ip'));
+    }
+
+    /**
+     * @magentoDataFixture Magento/Store/_files/second_store.php
+     * @magentoConfigFixture fixture_second_store_store checkouttester2/settings/order_id 43
+     */
+    public function testGetFrontendLinkSignsOrderIdOfSelectedStore()
+    {
+        $this->getRequest()->setParam('store', 'fixture_second_store');
+
+        $query = $this->getQuery($this->getLinkBlock()->getFrontendLink());
+        $storeManager = $this->_objectManager->get(StoreManagerInterface::class);
+        $orderToken = $this->_objectManager->get(OrderToken::class);
+        $secondStoreId = (int)$storeManager->getStore('fixture_second_store')->getId();
+        $defaultStoreId = (int)$storeManager->getStore('default')->getId();
+
+        $this->assertSame('fixture_second_store', $query['___store'] ?? null);
+        $this->assertSame('43', $query['order_id'] ?? null);
+        $token = (string)($query['token'] ?? '');
+        $this->assertTrue($orderToken->isValid(43, $secondStoreId, (int)$query['expires'], $token));
+        $this->assertFalse($orderToken->isValid(43, $defaultStoreId, (int)$query['expires'], $token));
+    }
+
+    private function getSavedValue(string $path): ?string
+    {
+        $collection = $this->_objectManager->get(ConfigDataCollectionFactory::class)->create();
+        $collection->addFieldToFilter('path', $path)->addFieldToFilter('scope', 'default');
+        $item = $collection->getFirstItem();
+
+        return $item->getId() ? (string)$item->getValue() : null;
     }
 
     private function saveSettings(array $fields): void

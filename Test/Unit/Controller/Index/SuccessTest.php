@@ -28,6 +28,7 @@ class SuccessTest extends TestCase
     private PageFactory&MockObject $pageFactory;
     private RequestInterface&MockObject $request;
     private HttpResponse&MockObject $response;
+    private Registry&MockObject $registry;
     private array $sessionData = [];
 
     protected function setUp(): void
@@ -39,6 +40,7 @@ class SuccessTest extends TestCase
         $this->pageFactory = $this->createMock(PageFactory::class);
         $this->request = $this->createMock(RequestInterface::class);
         $this->response = $this->createMock(HttpResponse::class);
+        $this->registry = $this->createMock(Registry::class);
         $this->sessionData = [];
     }
 
@@ -109,6 +111,71 @@ class SuccessTest extends TestCase
         $this->assertSame(['last_order_id' => 7, 'last_real_order_id' => '000000007'], $this->sessionData);
     }
 
+    public function testExecuteAddsCheckoutTesterLayoutHandle()
+    {
+        $page = $this->createMock(Page::class);
+        $this->allowRendering($this->getOrderMock(42), $page);
+        $page->expects($this->once())->method('addHandle')->with('checkouttester_index_index');
+
+        $this->getTargetObject()->execute();
+    }
+
+    public function testExecuteRegistersOrderAsCurrentOrder()
+    {
+        $order = $this->getOrderMock(42);
+        $this->allowRendering($order, $this->createMock(Page::class));
+        $this->registry->method('registry')->with('current_order')->willReturn(null);
+        $this->registry->expects($this->once())->method('register')->with('current_order', $order);
+
+        $this->getTargetObject()->execute();
+    }
+
+    public function testExecuteDoesNotOverwriteExistingCurrentOrder()
+    {
+        $this->allowRendering($this->getOrderMock(42), $this->createMock(Page::class));
+        $this->registry->method('registry')->with('current_order')->willReturn($this->getOrderMock(7));
+        $this->registry->expects($this->never())->method('register');
+
+        $this->getTargetObject()->execute();
+    }
+
+    public function testExecuteRestoresSessionWhenRenderingFails()
+    {
+        $this->sessionData = ['last_order_id' => 7, 'last_real_order_id' => '000000007'];
+        $page = $this->createMock(Page::class);
+        $this->allowRendering($this->getOrderMock(42, '000000042'), $page);
+        $page->method('renderResult')->willThrowException(new \RuntimeException('Rendering failed'));
+
+        try {
+            $this->getTargetObject()->execute();
+            $this->fail('Expected the rendering exception to be thrown');
+        } catch (\RuntimeException $exception) {
+            $this->assertSame('Rendering failed', $exception->getMessage());
+        }
+
+        $this->assertSame(['last_order_id' => 7, 'last_real_order_id' => '000000007'], $this->sessionData);
+    }
+
+    public function testExecuteDispatchesEventsBeforeRendering()
+    {
+        $calls = [];
+        $page = $this->createMock(Page::class);
+        $this->allowRendering($this->getOrderMock(42), $page);
+        $this->config->method('allowDispatchCheckoutOnepageControllerSuccessAction')->willReturn(true);
+        $this->getOrder->method('isTrustedSource')->willReturn(true);
+        $this->eventManager->method('dispatch')->willReturnCallback(function () use (&$calls) {
+            $calls[] = 'dispatch';
+        });
+        $page->method('renderResult')->willReturnCallback(function () use (&$calls, $page) {
+            $calls[] = 'render';
+            return $page;
+        });
+
+        $this->getTargetObject()->execute();
+
+        $this->assertSame(['dispatch', 'render'], $calls);
+    }
+
     public function testDispatchEventsWhenAllowed()
     {
         $order = $this->getOrderMock(42);
@@ -166,6 +233,14 @@ class SuccessTest extends TestCase
         $this->getTargetObject()->execute();
     }
 
+    private function allowRendering(OrderInterface $order, Page&MockObject $page): void
+    {
+        $this->config->method('enabled')->willReturn(true);
+        $this->access->method('hasAccess')->willReturn(true);
+        $this->getOrder->method('get')->willReturn($order);
+        $this->pageFactory->method('create')->willReturn($page);
+    }
+
     private function getOrderMock(?int $entityId, ?string $incrementId = null): OrderInterface&MockObject
     {
         $order = $this->createMock(OrderInterface::class);
@@ -191,7 +266,7 @@ class SuccessTest extends TestCase
 
         return new Target(
             $this->pageFactory,
-            $this->createMock(Registry::class),
+            $this->registry,
             $session,
             $this->config,
             $this->access,

@@ -51,6 +51,43 @@ class IpListTest extends TestCase
         $this->getTarget('*', false)->beforeSave();
     }
 
+    public function testBeforeSaveRejectsHostname()
+    {
+        $this->expectException(LocalizedException::class);
+        $this->expectExceptionMessage('"localhost" is not a valid IP address.');
+        $this->getTarget('localhost', true)->beforeSave();
+    }
+
+    public function testBeforeSaveAcceptsWildcardWithWhitespace()
+    {
+        $target = $this->getTarget(" *\t", true);
+        $this->assertSame($target, $target->beforeSave());
+    }
+
+    public function testBeforeSaveFallsBackToStoredOnlyInDevModeValueOfScope()
+    {
+        $context = $this->createMock(Context::class);
+        $context->method('getEventDispatcher')->willReturn($this->createMock(ManagerInterface::class));
+
+        $scopeConfig = $this->createMock(ScopeConfigInterface::class);
+        $scopeConfig->expects($this->once())
+            ->method('getValue')
+            ->with('checkouttester2/settings/only_in_dev_mode', 'websites', 'base')
+            ->willReturn('1');
+
+        $target = new Target(
+            $context,
+            $this->createMock(Registry::class),
+            $scopeConfig,
+            $this->createMock(TypeListInterface::class),
+            null,
+            null,
+            ['value' => '*', 'scope' => 'websites', 'scope_code' => 'base']
+        );
+
+        $this->assertSame($target, $target->beforeSave());
+    }
+
     public function testBeforeSaveFallsBackToStoredOnlyInDevModeValue()
     {
         $target = $this->getTarget('*', null, '1');
