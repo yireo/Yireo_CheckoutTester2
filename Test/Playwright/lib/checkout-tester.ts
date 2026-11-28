@@ -45,7 +45,7 @@ export function isDeveloperMode(): boolean {
     return /['"]MAGE_MODE['"]\s*=>\s*['"]developer['"]/.test(readFileSync(envFile, 'utf8'));
 }
 
-async function clientIp(): Promise<string> {
+export async function clientIp(): Promise<string> {
     const configuredIp = process.env.CHECKOUTTESTER_CLIENT_IP;
     if (configuredIp) {
         expect(isIP(configuredIp), 'CHECKOUTTESTER_CLIENT_IP must be a single IP address').not.toBe(0);
@@ -120,19 +120,29 @@ async function followAdminLink(page: Page, link: ReturnType<Page['locator']>) {
     await page.goto(new URL(href!, page.url()).href, {timeout: 15000});
 }
 
+/**
+ * Log into the admin and open the configuration section of this module
+ */
+export async function openAdminConfig(page: Page) {
+    await page.goto('/' + (process.env.MAGENTO_BACKEND_FRONTNAME || 'admin'), {timeout: 15000});
+    await page.locator('#username').fill(process.env.MAGENTO_ADMIN_USER || 'admin@loki-checkout.com', {timeout: 10000});
+    await page.locator('#login').fill(process.env.MAGENTO_ADMIN_PASSWORD || 'P@ssw0rd1234', {timeout: 10000});
+    await page.getByRole('button', {name: 'Sign in', exact: true}).click({timeout: 10000});
+    await followAdminLink(page, page.locator('#menu-magento-backend-stores a').filter({hasText: /^Configuration$/}));
+    await followAdminLink(page, page.locator('.config-nav a').filter({hasText: /^\s*Yireo CheckoutTester\s*$/}));
+}
+
+export function adminSuccessLink(page: Page) {
+    return page.getByRole('link', {name: 'Open success page in new window'});
+}
+
 export async function getSignedOrderParams(page: Page, theme: string, order: PlacedOrder) {
     await configure(page, theme, {'checkouttester2/settings/order_id': order.entityId});
 
     try {
-        await page.goto('/' + (process.env.MAGENTO_BACKEND_FRONTNAME || 'admin'), {timeout: 15000});
-        await page.locator('#username').fill(process.env.MAGENTO_ADMIN_USER || 'admin@loki-checkout.com', {timeout: 10000});
-        await page.locator('#login').fill(process.env.MAGENTO_ADMIN_PASSWORD || 'P@ssw0rd1234', {timeout: 10000});
-        await page.getByRole('button', {name: 'Sign in', exact: true}).click({timeout: 10000});
-        await followAdminLink(page, page.locator('#menu-magento-backend-stores a').filter({hasText: /^Configuration$/}));
-        await followAdminLink(page, page.locator('.config-nav a').filter({hasText: /^\s*Yireo CheckoutTester\s*$/}));
+        await openAdminConfig(page);
 
-        const href = await page.getByRole('link', {name: 'Open success page in new window'})
-            .getAttribute('href', {timeout: 10000});
+        const href = await adminSuccessLink(page).getAttribute('href', {timeout: 10000});
         expect(href, 'Admin-generated success link').toBeTruthy();
         const params = new URL(href!, page.url()).searchParams;
         const orderId = params.get('order_id');
