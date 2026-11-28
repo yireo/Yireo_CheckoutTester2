@@ -173,6 +173,49 @@ class AccessTest extends TestCase
         $this->assertFalse($target->hasAccess());
     }
 
+    public function testHasAccessWithIpv4MappedClientIpAddress()
+    {
+        $this->setScopeConfigValue('checkouttester2/settings/ip', '1.2.3.4', 'default');
+        $target = $this->getTargetObject(['REMOTE_ADDR' => '::ffff:1.2.3.4'], State::MODE_PRODUCTION);
+        $this->assertSame('1.2.3.4', $target->getCurrentIpAddress());
+        $this->assertTrue($target->hasAccess());
+    }
+
+    public function testHasAccessWithIpv4MappedAllowedIpAddress()
+    {
+        $this->setScopeConfigValue('checkouttester2/settings/ip', '::FFFF:1.2.3.4', 'default');
+        $this->assertTrue($this->getTargetObject(['REMOTE_ADDR' => '1.2.3.4'], State::MODE_PRODUCTION)->hasAccess());
+    }
+
+    public function testHasAccessWithIpv4MappedTrustedProxy()
+    {
+        $this->setScopeConfigValue('checkouttester2/settings/ip', '1.2.3.4', 'default');
+        $this->setScopeConfigValue('checkouttester2/settings/trusted_proxies', '10.0.0.1', 'default');
+        $target = $this->getTargetObject(
+            ['REMOTE_ADDR' => '::ffff:10.0.0.1', 'HTTP_X_FORWARDED_FOR' => '1.2.3.4'],
+            State::MODE_PRODUCTION
+        );
+        $this->assertSame('1.2.3.4', $target->getCurrentIpAddress());
+        $this->assertTrue($target->hasAccess());
+    }
+
+    public function testHasNoAccessWithEmptyForwardedForHeaderBehindTrustedProxy()
+    {
+        $this->setScopeConfigValue('checkouttester2/settings/ip', '1.2.3.4', 'default');
+        $this->setScopeConfigValue('checkouttester2/settings/trusted_proxies', '10.0.0.1', 'default');
+        $target = $this->getTargetObject(
+            ['REMOTE_ADDR' => '10.0.0.1', 'HTTP_X_FORWARDED_FOR' => ''],
+            State::MODE_PRODUCTION
+        );
+        $this->assertSame('', $target->getCurrentIpAddress());
+        $this->assertFalse($target->hasAccess());
+    }
+
+    public function testHasNoAccessWithSharedAddressSpaceIpWithoutConfiguredIp()
+    {
+        $this->assertFalse($this->getTargetObject(['REMOTE_ADDR' => '100.64.0.1'])->hasAccess());
+    }
+
     public function testGetCurrentIpAddress()
     {
         $this->assertSame('1.2.3.4', $this->getTargetObject(['REMOTE_ADDR' => '1.2.3.4'])->getCurrentIpAddress());

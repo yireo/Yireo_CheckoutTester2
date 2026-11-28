@@ -100,10 +100,6 @@ class Access
             return false;
         }
 
-        if (stripos($ip, '::ffff:') === 0 && filter_var(substr($ip, 7), FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) {
-            $ip = substr($ip, 7);
-        }
-
         if ($ip === '::1' || strpos($ip, '127.') === 0) {
             return true;
         }
@@ -140,6 +136,11 @@ class Access
             return '';
         }
 
-        return (string)inet_ntop($packedIp);
+        $ip = (string)inet_ntop($packedIp);
+        if (stripos($ip, '::ffff:') === 0 && filter_var(substr($ip, 7), FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) {
+            return substr($ip, 7);
+        }
+
+        return $ip;
     }
 }
