@@ -161,6 +161,33 @@ class ConfigTest extends TestCase
         $this->assertSame(43, $target->getOrderIdFromConfig(2));
     }
 
+    public function testMultishippingEnabled()
+    {
+        $this->setScopeConfigValue('checkouttester2/settings/multishipping_enabled', 1);
+        $this->assertSame(true, $this->getTargetObject()->multishippingEnabled());
+
+        $this->setScopeConfigValue('checkouttester2/settings/multishipping_enabled', 0);
+        $this->assertSame(false, $this->getTargetObject()->multishippingEnabled());
+    }
+
+    public function testMultishippingDisabledWhenEmpty()
+    {
+        $this->assertSame(false, $this->getTargetObject()->multishippingEnabled());
+    }
+
+    public function testMultishippingEnabledForSpecificStore()
+    {
+        $scopeConfig = $this->createMock(ScopeConfigInterface::class);
+        $scopeConfig->method('getValue')->willReturnMap([
+            ['checkouttester2/settings/multishipping_enabled', 'store', null, '0'],
+            ['checkouttester2/settings/multishipping_enabled', 'store', 2, '1'],
+        ]);
+        $target = new Target($scopeConfig, $this->createMock(State::class));
+
+        $this->assertSame(false, $target->multishippingEnabled());
+        $this->assertSame(true, $target->multishippingEnabled(2));
+    }
+
     public function testDispatchIsNotAllowedWhenEmpty()
     {
         $target = $this->getTargetObject();

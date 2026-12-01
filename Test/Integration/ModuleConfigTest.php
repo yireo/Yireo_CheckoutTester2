@@ -50,6 +50,7 @@ class ModuleConfigTest extends TestCase
             '0',
             (string)$scopeConfig->getValue('checkouttester2/settings/checkout_onepage_controller_success_action')
         );
+        $this->assertSame('0', (string)$scopeConfig->getValue('checkouttester2/settings/multishipping_enabled'));
     }
 
     public function testFrontendRouteIsRegistered()
