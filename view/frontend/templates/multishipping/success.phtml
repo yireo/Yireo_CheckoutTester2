@@ -27,7 +27,9 @@ $orders = $block->getOrders();
                                 <span class="shipping-label"><?= $escaper->escapeHtml(__('Ship to:')) ?></span>
                                 <span class="shipping-address"><?= $escaper->escapeHtml($shippingAddress) ?></span>
                             <?php else: ?>
-                                <span class="shipping-address"><?= $escaper->escapeHtml(__('No shipping required.')) ?></span>
+                                <span class="shipping-address">
+                                    <?= $escaper->escapeHtml(__('No shipping required.')) ?>
+                                </span>
                             <?php endif; ?>
                         </div>
                     </li>

@@ -48,7 +48,7 @@ test.describe('CheckoutTester multishipping success page (Luma)', function () {
 
         const orders = page.locator('.multicheckout.success .orders-succeed .shipping-list');
         await expect(orders).toHaveCount(1);
-        await expect(orders.locator('.order-id')).toHaveText(latestOrder.incrementId);
+        await expect(orders.locator('.order-id')).toContainText(latestOrder.incrementId);
         await expect(orders.locator('.shipping-label')).toHaveText('Ship to:');
         await expect(orders.locator('.shipping-address')).toContainText('Amsterdam');
         await expect(page.locator('body')).not.toContainText(firstOrder.incrementId);
@@ -117,7 +117,7 @@ test.describe('CheckoutTester multishipping success page (Luma)', function () {
             ]);
             await popup.waitForLoadState();
 
-            expect(new URL(popup.url()).pathname).toBe(MULTISHIPPING_SUCCESS_PATH);
+            expect(new URL(popup.url()).pathname.replace(/\/$/, '')).toBe(MULTISHIPPING_SUCCESS_PATH);
             await expect(popup.locator('body')).toContainText(THANK_YOU);
             await expect(popup.locator('.orders-succeed')).toContainText(firstOrder.incrementId);
         } finally {

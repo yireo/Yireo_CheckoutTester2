@@ -6,6 +6,7 @@ use Laminas\Stdlib\Parameters;
 use Magento\Framework\App\ResourceConnection;
 use Magento\Framework\Data\Form\FormKey;
 use Magento\Framework\Event\Manager as EventManager;
+use Magento\Framework\Event\ManagerInterface as EventManagerInterface;
 use Magento\Framework\Module\Manager as ModuleManager;
 use Magento\Framework\View\LayoutInterface;
 use Magento\Sales\Api\Data\OrderInterface;
@@ -21,7 +22,7 @@ class MultishippingBrowseTest extends ControllerTestCase
     private const URL = '/checkouttester/multishipping/success';
     private const QUOTE_ID = 987654;
 
-    private ?EventManager $originalEventManager = null;
+    private ?EventManagerInterface $originalEventManager = null;
     private array $dispatchedEvents = [];
 
     protected function setUp(): void
@@ -34,8 +35,8 @@ class MultishippingBrowseTest extends ControllerTestCase
 
     protected function tearDown(): void
     {
-        if ($this->originalEventManager instanceof EventManager) {
-            $this->_objectManager->addSharedInstance($this->originalEventManager, EventManager::class, true);
+        if ($this->originalEventManager instanceof EventManagerInterface) {
+            $this->_objectManager->addSharedInstance($this->originalEventManager, EventManagerInterface::class, true);
             $this->originalEventManager = null;
         }
 
@@ -283,7 +284,7 @@ class MultishippingBrowseTest extends ControllerTestCase
 
     private function spyOnEvents(): void
     {
-        $this->originalEventManager = $this->_objectManager->get(EventManager::class);
+        $this->originalEventManager = $this->_objectManager->get(EventManagerInterface::class);
         $originalEventManager = $this->originalEventManager;
 
         $spy = $this->getMockBuilder(EventManager::class)->disableOriginalConstructor()->getMock();
@@ -294,7 +295,7 @@ class MultishippingBrowseTest extends ControllerTestCase
             }
         );
 
-        $this->_objectManager->addSharedInstance($spy, EventManager::class, true);
+        $this->_objectManager->addSharedInstance($spy, EventManagerInterface::class, true);
     }
 
     private function getDispatchedEvents(string $name): array
