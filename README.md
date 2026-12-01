@@ -75,6 +75,26 @@ With the setting **Generate event**, the event `checkout_onepage_controller_succ
 page view. This only happens for trusted order sources: the configured **Sales Order ID**, the latest order or an
 `order_id` with a valid token. When the request contains any other `order_id`, no event is dispatched.
 
+### Multishipping
+The success page of the checkout with multiple addresses can be tested as well:
+
+    http://MAGENTO2/checkouttester/multishipping/success
+
+This page is disabled by default. Enable it with the setting **Enable Multishipping Success Page**. It only works when
+the core module `Magento_Multishipping` is enabled; otherwise a 404 page is shown.
+
+The order is selected in the same way as above (signed URL, **Sales Order ID** or the latest order), with the same
+access restrictions. All orders that were placed with the same quote in the same store view (up to 50) are listed. The
+link **Usage** in the configuration also generates a signed URL for this page.
+
+The page uses the layout handle `multishipping_checkout_success`, but replaces the core block `checkout_success` with
+its own block. The core block would load the multishipping checkout model, which resets and saves the addresses of the
+active quote of a logged-in customer. Other blocks added to `multishipping_checkout_success` by third party modules
+are still rendered: if they use the multishipping checkout model, they might change the active quote as well.
+
+With the setting **Generate event**, the event `multishipping_checkout_controller_success_action` is dispatched with
+the IDs of all listed orders, under the same conditions as described above.
+
 ## Upgrading (breaking changes)
 This version hardens the security of the module. Check the following before upgrading:
 
