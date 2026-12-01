@@ -1,0 +1,33 @@
+<?xml version="1.0"?>
+<!--
+/**
+ * Yireo CheckoutTester2 for Magento
+ *
+ * @package     Yireo_CheckoutTester2
+ * @author      Yireo (https://www.yireo.com/)
+ * @copyright   Copyright 2026 Yireo (https://www.yireo.com/)
+ * @license     Open Source License (OSL v3)
+ */
+-->
+<page xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" layout="1column" xsi:noNamespaceSchemaLocation="urn:magento:framework:View/Layout/etc/page_configuration.xsd">
+    <update handle="multishipping_checkout_success"/>
+    <head>
+        <title>CheckoutTester Multishipping Success Page</title>
+        <meta name="robots" content="NOINDEX,NOFOLLOW"/>
+    </head>
+    <body>
+        <attribute name="class" value="multishipping-checkout-success"/>
+        <referenceBlock name="checkout_success" remove="true"/>
+        <referenceBlock name="page.main.title">
+            <action method="setPageTitle">
+                <argument translate="true" name="title" xsi:type="string">Thank you for your purchase!</argument>
+            </action>
+        </referenceBlock>
+        <referenceContainer name="content">
+            <block class="Yireo\CheckoutTester2\Block\Multishipping\Success"
+                   name="checkouttester2.multishipping.success"
+                   template="Yireo_CheckoutTester2::multishipping/success.phtml"
+                   cacheable="false"/>
+        </referenceContainer>
+    </body>
+</page>

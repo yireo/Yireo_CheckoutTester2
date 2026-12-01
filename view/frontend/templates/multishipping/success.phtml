@@ -1,0 +1,46 @@
+<?php declare(strict_types=1);
+
+use Magento\Framework\Escaper;
+use Yireo\CheckoutTester2\Block\Multishipping\Success;
+
+/** @var Success $block */
+/** @var Escaper $escaper */
+$orders = $block->getOrders();
+?>
+<div class="multicheckout success">
+    <p><?= $escaper->escapeHtml(__('For successfully order items, you\'ll receive a confirmation email including '
+            . 'order numbers, tracking information and more details.')) ?></p>
+    <?php if ($orders): ?>
+        <h3><?= $escaper->escapeHtml(__('Successfully ordered')) ?></h3>
+        <div class="orders-succeed">
+            <ul class="orders-list">
+                <?php foreach ($orders as $order): ?>
+                    <?php $shippingAddress = $block->getShippingAddress($order); ?>
+                    <li class="shipping-list">
+                        <div class="order-id">
+                            <a href="<?= $escaper->escapeUrl($block->getViewOrderUrl($order)) ?>">
+                                <?= $escaper->escapeHtml($order->getIncrementId()) ?>
+                            </a>
+                        </div>
+                        <div class="shipping-item">
+                            <?php if ($shippingAddress !== ''): ?>
+                                <span class="shipping-label"><?= $escaper->escapeHtml(__('Ship to:')) ?></span>
+                                <span class="shipping-address"><?= $escaper->escapeHtml($shippingAddress) ?></span>
+                            <?php else: ?>
+                                <span class="shipping-address"><?= $escaper->escapeHtml(__('No shipping required.')) ?></span>
+                            <?php endif; ?>
+                        </div>
+                    </li>
+                <?php endforeach; ?>
+            </ul>
+        </div>
+    <?php endif; ?>
+    <?= $block->getChildHtml() ?>
+    <div class="actions-toolbar">
+        <div class="primary">
+            <a class="action primary continue" href="<?= $escaper->escapeUrl($block->getContinueUrl()) ?>">
+                <span><?= $escaper->escapeHtml(__('Continue Shopping')) ?></span>
+            </a>
+        </div>
+    </div>
+</div>

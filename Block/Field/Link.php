@@ -17,11 +17,14 @@ use Magento\Framework\Exception\NoSuchEntityException;
 use Magento\Framework\Url;
 use Magento\Store\Api\Data\StoreInterface;
 use Yireo\CheckoutTester2\Config\Config;
+use Yireo\CheckoutTester2\Utility\Multishipping;
 use Yireo\CheckoutTester2\Utility\OrderToken;
 
 class Link extends Field
 {
     public const TOKEN_LIFETIME = 3600;
+    public const SUCCESS_ROUTE = 'checkouttester/index/success';
+    public const MULTISHIPPING_SUCCESS_ROUTE = 'checkouttester/multishipping/success';
 
     /**
      * Note: This model is needed and not $_urlBuilder() or $_storeManager->getUrl() because of issue 5322
@@ -32,6 +35,7 @@ class Link extends Field
 
     private Config $config;
     private OrderToken $orderToken;
+    private Multishipping $multishipping;
 
     /**
      * Link constructor.
@@ -40,6 +44,7 @@ class Link extends Field
      * @param Context $context
      * @param Config $config
      * @param OrderToken $orderToken
+     * @param Multishipping $multishipping
      * @param array $data
      */
     public function __construct(
@@ -47,11 +52,13 @@ class Link extends Field
         Context $context,
         Config $config,
         OrderToken $orderToken,
+        Multishipping $multishipping,
         array $data = []
     ) {
         $this->urlModel = $urlModel;
         $this->config = $config;
         $this->orderToken = $orderToken;
+        $this->multishipping = $multishipping;
         parent::__construct($context, $data);
     }
 
@@ -70,16 +77,24 @@ class Link extends Field
             . $this->escapeHtml(__('Open success page in new window'))
             . '</a>';
 
+        if ($this->multishipping->isAvailable((int)$this->getStore()->getId())) {
+            $link = $this->getFrontendLink(self::MULTISHIPPING_SUCCESS_ROUTE);
+            $html .= '<br/><a href="' . $this->escapeUrl($link) . '" target="_blank" rel="noopener noreferrer">'
+                . $this->escapeHtml(__('Open multishipping success page in new window'))
+                . '</a>';
+        }
+
         return $html;
     }
 
     /**
      * Return the frontend link
      *
+     * @param string $route
      * @return string
      * @throws NoSuchEntityException
      */
-    public function getFrontendLink(): string
+    public function getFrontendLink(string $route = self::SUCCESS_ROUTE): string
     {
         $store = $this->getStore();
         $storeId = (int)$store->getId();
@@ -94,7 +109,7 @@ class Link extends Field
         }
 
         return $this->urlModel->setScope($store->getCode())
-            ->getUrl('checkouttester/index/success', ['_query' => $query]);
+            ->getUrl($route, ['_query' => $query]);
     }
 
     /**

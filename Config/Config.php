@@ -80,6 +80,11 @@ class Config
      *
      * @return bool
      */
+    public function multishippingEnabled(?int $storeId = null): bool
+    {
+        return (bool)$this->getConfigValue('multishipping_enabled', false, $storeId);
+    }
+
     public function allowDispatchCheckoutOnepageControllerSuccessAction(): bool
     {
         return (bool)$this->getConfigValue('checkout_onepage_controller_success_action', false);

@@ -59,7 +59,15 @@
                     <depends>
                         <field id="checkouttester2/settings/enabled">1</field>
                     </depends>
-                    <comment><![CDATA[Event "checkout_onepage_controller_success_action" is triggered with every page view, but only for trusted order sources (the configured Sales Order ID, the latest order or a signed URL). Warning: this may send conversions to analytics or trigger other order processing again.]]></comment>
+                    <comment><![CDATA[Event "checkout_onepage_controller_success_action" (or "multishipping_checkout_controller_success_action" on the multishipping success page) is triggered with every page view, but only for trusted order sources (the configured Sales Order ID, the latest order or a signed URL). Warning: this may send conversions to analytics or trigger other order processing again.]]></comment>
+                    <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
+                </field>
+                <field id="multishipping_enabled" type="select" translate="label comment" sortOrder="3" showInDefault="1" showInWebsite="1" showInStore="1">
+                    <label>Enable Multishipping Success Page</label>
+                    <depends>
+                        <field id="checkouttester2/settings/enabled">1</field>
+                    </depends>
+                    <comment><![CDATA[Allow testing the success page of the checkout with multiple addresses (checkouttester/multishipping/success). It shows the selected order together with all other orders of the same quote. Only works when the module Magento_Multishipping is enabled.]]></comment>
                     <source_model>Magento\Config\Model\Config\Source\Yesno</source_model>
                 </field>
                 <field id="usage" type="select" translate="label" sortOrder="4" showInDefault="1" showInWebsite="1" showInStore="1">

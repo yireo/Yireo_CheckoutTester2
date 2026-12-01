@@ -19,6 +19,7 @@ use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use Yireo\CheckoutTester2\Block\Field\Link as Target;
 use Yireo\CheckoutTester2\Config\Config;
+use Yireo\CheckoutTester2\Utility\Multishipping;
 use Yireo\CheckoutTester2\Utility\OrderToken;
 
 class LinkTest extends TestCase
@@ -26,6 +27,7 @@ class LinkTest extends TestCase
     private StoreManagerInterface&MockObject $storeManager;
     private Config&MockObject $config;
     private OrderToken&MockObject $orderToken;
+    private Multishipping&MockObject $multishipping;
     private Escaper&MockObject $escaper;
     private array $requestParams = [];
     private array $urlCalls = [];
@@ -39,6 +41,7 @@ class LinkTest extends TestCase
         $this->storeManager = $this->createMock(StoreManagerInterface::class);
         $this->config = $this->createMock(Config::class);
         $this->orderToken = $this->createMock(OrderToken::class);
+        $this->multishipping = $this->createMock(Multishipping::class);
         $this->escaper = $this->createMock(Escaper::class);
         $this->requestParams = [];
         $this->urlCalls = [];
@@ -152,6 +155,56 @@ class LinkTest extends TestCase
         );
     }
 
+    public function testGetFrontendLinkUsesGivenRoute()
+    {
+        $this->storeManager->method('getDefaultStoreView')->willReturn($this->getStoreMock(1, 'default'));
+
+        $link = $this->getTarget()->getFrontendLink(Target::MULTISHIPPING_SUCCESS_ROUTE);
+
+        $this->assertSame('http://example.com/checkouttester/multishipping/success', $link);
+    }
+
+    public function testElementHtmlAddsSignedMultishippingLinkWhenAvailable()
+    {
+        $this->storeManager->method('getDefaultStoreView')->willReturn($this->getStoreMock(3, 'nl'));
+        $this->config->method('getOrderIdFromConfig')->with(3)->willReturn(42);
+        $this->orderToken->method('create')->willReturn('signature');
+        $this->multishipping->expects($this->once())->method('isAvailable')->with(3)->willReturn(true);
+        $this->escaper->method('escapeUrl')->willReturnArgument(0);
+        $this->escaper->method('escapeHtml')->willReturnArgument(0);
+
+        $html = $this->getElementHtml($this->getTarget());
+
+        $this->assertStringContainsString(
+            '<a href="http://example.com/checkouttester/multishipping/success" target="_blank"'
+            . ' rel="noopener noreferrer">Open multishipping success page in new window</a>',
+            $html
+        );
+        $this->assertCount(2, $this->urlCalls);
+        $this->assertSame(42, $this->urlCalls[1][1]['_query']['order_id']);
+        $this->assertSame('signature', $this->urlCalls[1][1]['_query']['token']);
+    }
+
+    public function testElementHtmlHasNoMultishippingLinkWhenNotAvailable()
+    {
+        $this->storeManager->method('getDefaultStoreView')->willReturn($this->getStoreMock(1, 'default'));
+        $this->multishipping->method('isAvailable')->willReturn(false);
+        $this->escaper->method('escapeUrl')->willReturnArgument(0);
+        $this->escaper->method('escapeHtml')->willReturnArgument(0);
+
+        $html = $this->getElementHtml($this->getTarget());
+
+        $this->assertStringNotContainsString('multishipping', $html);
+        $this->assertCount(1, $this->urlCalls);
+    }
+
+    private function getElementHtml(Target $target): string
+    {
+        $method = new \ReflectionMethod($target, '_getElementHtml');
+
+        return $method->invoke($target, $this->createMock(AbstractElement::class));
+    }
+
     private function getTarget(): Target
     {
         $request = $this->createMock(RequestInterface::class);
@@ -172,7 +225,7 @@ class LinkTest extends TestCase
             return 'http://example.com/' . $route;
         });
 
-        return new Target($url, $context, $this->config, $this->orderToken);
+        return new Target($url, $context, $this->config, $this->orderToken, $this->multishipping);
     }
 
     private function getStoreMock(int $id, string $code): StoreInterface&MockObject
