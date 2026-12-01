@@ -9,6 +9,7 @@ export const HYVA_THEME = 'Hyva/default-csp';
 export const LUMA_THEME = 'Magento/luma';
 
 export const SUCCESS_PATH = '/checkouttester/index/success';
+export const MULTISHIPPING_SUCCESS_PATH = '/checkouttester/multishipping/success';
 export const THANK_YOU = 'Thank you for your purchase!';
 
 const SKU = 'checkouttester2-product';
@@ -43,6 +44,23 @@ export function isDeveloperMode(): boolean {
     }
 
     return /['"]MAGE_MODE['"]\s*=>\s*['"]developer['"]/.test(readFileSync(envFile, 'utf8'));
+}
+
+/**
+ * Whether the core module Magento_Multishipping is enabled, assuming it is when app/etc/config.php can not be read
+ */
+export function isMultishippingModuleEnabled(): boolean {
+    const configuredValue = process.env.CHECKOUTTESTER_MULTISHIPPING;
+    if (configuredValue !== undefined && configuredValue !== '') {
+        return configuredValue === '1';
+    }
+
+    const configFile = process.env.MAGENTO_ROOT ? join(process.env.MAGENTO_ROOT, 'app', 'etc', 'config.php') : '';
+    if (!configFile || !existsSync(configFile)) {
+        return true;
+    }
+
+    return /['"]Magento_Multishipping['"]\s*=>\s*1/.test(readFileSync(configFile, 'utf8'));
 }
 
 export async function clientIp(): Promise<string> {
@@ -91,6 +109,7 @@ export async function configure(page: Page, theme: string, settings: Record<stri
                     'checkouttester2/settings/order_id': 0,
                     'checkouttester2/settings/ip': settings['checkouttester2/settings/ip'] ?? await clientIp(),
                     'checkouttester2/settings/trusted_proxies': '',
+                    'checkouttester2/settings/multishipping_enabled': 0,
                     ...settings,
                 },
             }),
@@ -136,13 +155,23 @@ export function adminSuccessLink(page: Page) {
     return page.getByRole('link', {name: 'Open success page in new window'});
 }
 
-export async function getSignedOrderParams(page: Page, theme: string, order: PlacedOrder) {
-    await configure(page, theme, {'checkouttester2/settings/order_id': order.entityId});
+export function adminMultishippingSuccessLink(page: Page) {
+    return page.getByRole('link', {name: 'Open multishipping success page in new window'});
+}
+
+export async function getSignedOrderParams(
+    page: Page,
+    theme: string,
+    order: PlacedOrder,
+    settings: Record<string, string | number> = {},
+    link: (page: Page) => ReturnType<Page['locator']> = adminSuccessLink
+) {
+    await configure(page, theme, {...settings, 'checkouttester2/settings/order_id': order.entityId});
 
     try {
         await openAdminConfig(page);
 
-        const href = await adminSuccessLink(page).getAttribute('href', {timeout: 10000});
+        const href = await link(page).getAttribute('href', {timeout: 10000});
         expect(href, 'Admin-generated success link').toBeTruthy();
         const params = new URL(href!, page.url()).searchParams;
         const orderId = params.get('order_id');
@@ -154,7 +183,7 @@ export async function getSignedOrderParams(page: Page, theme: string, order: Pla
 
         return {order_id: orderId!, expires: expires!, token: signature!};
     } finally {
-        await configure(page, theme);
+        await configure(page, theme, settings);
     }
 }
 
@@ -220,14 +249,15 @@ export async function placeGuestOrders(browser: Browser, theme: string): Promise
 export async function openSuccessPage(
     page: Page,
     params: Record<string, string> = {},
-    headers: Record<string, string> = {}
+    headers: Record<string, string> = {},
+    path: string = SUCCESS_PATH
 ): Promise<Response> {
     const query = new URLSearchParams({...params, checkouttester2: String(Date.now())});
     if (Object.keys(headers).length > 0) {
         await page.setExtraHTTPHeaders(headers);
     }
 
-    const response = await page.goto(SUCCESS_PATH + '?' + query.toString());
+    const response = await page.goto(path + '?' + query.toString());
     expect(response, 'Success page response').not.toBeNull();
 
     return response!;
