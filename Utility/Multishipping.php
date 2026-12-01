@@ -2,7 +2,7 @@
 
 namespace Yireo\CheckoutTester2\Utility;
 
-use Magento\Framework\Module\ModuleManagerInterface;
+use Magento\Framework\Module\Manager as ModuleManager;
 use Yireo\CheckoutTester2\Config\Config;
 
 class Multishipping
@@ -10,11 +10,11 @@ class Multishipping
     public const MODULE_NAME = 'Magento_Multishipping';
 
     private Config $config;
-    private ModuleManagerInterface $moduleManager;
+    private ModuleManager $moduleManager;
 
     public function __construct(
         Config $config,
-        ModuleManagerInterface $moduleManager
+        ModuleManager $moduleManager
     ) {
         $this->config = $config;
         $this->moduleManager = $moduleManager;

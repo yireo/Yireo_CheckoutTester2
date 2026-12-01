@@ -6,7 +6,7 @@ use Laminas\Stdlib\Parameters;
 use Magento\Framework\App\ResourceConnection;
 use Magento\Framework\Data\Form\FormKey;
 use Magento\Framework\Event\Manager as EventManager;
-use Magento\Framework\Module\ModuleManagerInterface;
+use Magento\Framework\Module\Manager as ModuleManager;
 use Magento\Framework\View\LayoutInterface;
 use Magento\Sales\Api\Data\OrderInterface;
 use Magento\Sales\Model\Order;
@@ -230,8 +230,8 @@ class MultishippingBrowseTest extends ControllerTestCase
 
     private function setMultishippingModuleEnabled(bool $enabled): void
     {
-        $originalModuleManager = $this->_objectManager->get(ModuleManagerInterface::class);
-        $moduleManager = $this->createMock(ModuleManagerInterface::class);
+        $originalModuleManager = $this->_objectManager->get(ModuleManager::class);
+        $moduleManager = $this->createMock(ModuleManager::class);
         $moduleManager->method('isEnabled')->willReturnCallback(
             function (string $moduleName) use ($enabled, $originalModuleManager) {
                 if ($moduleName === Multishipping::MODULE_NAME) {
