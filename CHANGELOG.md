@@ -6,6 +6,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.0.1] - 02 December 2026
+### Fixed
+- Fix access being denied on dual-stack servers where the client IP arrives as an IPv4-mapped IPv6 address (like ::ffff:1.2.3.4), which never matched the IPv4 entries in Development IP or Trusted Proxies
+
 ## [2.0.0] - 25 November 2026
 ### Changed
 - BREAKING: The module is now disabled by default, so installing it no longer exposes order data; enable it with the setting Enabled (checkouttester2/settings/enabled)
