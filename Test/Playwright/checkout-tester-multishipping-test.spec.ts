@@ -13,6 +13,7 @@ import {
     adminMultishippingSuccessLink,
     isMultishippingModuleEnabled,
     LUMA_THEME,
+    SKU,
     MULTISHIPPING_SUCCESS_PATH,
     THANK_YOU,
     PlacedOrder,
@@ -62,6 +63,76 @@ test.describe('CheckoutTester multishipping success page (Luma)', function () {
         await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'NOINDEX,NOFOLLOW');
         await expect(page.locator('body')).toHaveClass(/multishipping-checkout-success/);
         await expect(page.locator('.page-title')).toHaveText(THANK_YOU);
+    });
+
+    test('preserves the signed-in shopper’s cart and shipping address across a preview and refresh', async function ({page}) {
+        const email = 'checkouttester2-cart-preservation@example.test';
+        await configure(page, theme, {...MULTISHIPPING, 'checkouttester2/settings/order_id': firstOrder.entityId},
+            {email, login: true});
+
+        const cartPath = '/rest/default/V1/carts/mine';
+        const headers = {'X-Requested-With': 'XMLHttpRequest'};
+        const account = await page.request.get('/rest/default/V1/customers/me', {headers});
+        await expect(account).toBeOK();
+        const customer = await account.json();
+        expect(customer.email).toBe(email);
+        const saved = customer.addresses.find((entry: {default_shipping?: boolean}) => !entry.default_shipping)
+            ?? customer.addresses[0];
+        const address = saved ? {
+            customer_address_id: saved.id, firstname: saved.firstname, lastname: saved.lastname,
+            street: saved.street, city: saved.city, postcode: saved.postcode, country_id: saved.country_id,
+            telephone: saved.telephone, email,
+        } : {
+            firstname: 'Cart', lastname: 'Shopper', street: ['41 Preview Lane'],
+            city: 'Rotterdam', postcode: '3011AA', country_id: 'NL', telephone: '0101234567', email,
+        };
+        const shippingAddress = saved ? {...address, region_id: saved.region_id, region: saved.region?.region} : address;
+        const readCart = async () => {
+            const response = await page.request.get(cartPath, {headers});
+            await expect(response).toBeOK();
+            return response.json();
+        };
+        const clearItems = async () => {
+            for (const item of (await readCart()).items) {
+                await expect(await page.request.delete(`${cartPath}/items/${item.item_id}`, {headers})).toBeOK();
+            }
+        };
+        const cart = await page.request.post(cartPath, {headers, data: {}});
+        await expect(cart).toBeOK();
+        const cartId = await cart.json();
+        try {
+            await clearItems();
+            await expect(await page.request.post(`${cartPath}/items`, {
+                headers, data: {cartItem: {sku: SKU, qty: 3, quote_id: cartId}},
+            })).toBeOK();
+            await expect(await page.request.post(`${cartPath}/shipping-information`, {
+                headers, data: {addressInformation: {
+                    shipping_address: shippingAddress, billing_address: shippingAddress,
+                    shipping_carrier_code: 'flatrate', shipping_method_code: 'flatrate',
+                }},
+            })).toBeOK();
+
+            const expectActiveCart = async () => {
+                expect(await readCart()).toMatchObject({
+                    id: cartId, is_active: true, customer: {email},
+                    items: [{sku: SKU, qty: 3}],
+                    extension_attributes: {shipping_assignments: [{shipping: {address}}]},
+                });
+            };
+            await page.goto('/checkout/');
+            await expect(page).toHaveTitle('Checkout');
+            await expectActiveCart();
+            await expectSuccessPage(page, await openPage(page), firstOrder.incrementId);
+            const refreshed = await page.reload();
+            expect(refreshed).not.toBeNull();
+            await expectSuccessPage(page, refreshed!, firstOrder.incrementId);
+            await expectActiveCart();
+            await page.goto('/checkout/');
+            await expect(page).toHaveTitle('Checkout');
+            await expectActiveCart();
+        } finally {
+            await clearItems();
+        }
     });
 
     test('links back to the homepage to continue shopping', async function ({page}) {

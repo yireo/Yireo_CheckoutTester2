@@ -12,7 +12,7 @@ export const SUCCESS_PATH = '/checkouttester/index/success';
 export const MULTISHIPPING_SUCCESS_PATH = '/checkouttester/multishipping/success';
 export const THANK_YOU = 'Thank you for your purchase!';
 
-const SKU = 'checkouttester2-product';
+export const SKU = 'checkouttester2-product';
 
 const address = {
     firstname: 'John',
@@ -95,11 +95,17 @@ async function socketLocalIp(): Promise<string> {
     });
 }
 
-export async function configure(page: Page, theme: string, settings: Record<string, string | number> = {}) {
+export async function configure(
+    page: Page,
+    theme: string,
+    settings: Record<string, string | number> = {},
+    customer?: {email: string; login: boolean}
+) {
     const response = await page.request.post('/loki_functional_tests/index/configure?token=' + token(), {
         form: {
             config: JSON.stringify({
                 theme,
+                customer,
                 product: {sku: SKU, name: 'CheckoutTester2 Product', price: 10, tax_class_id: 0},
                 config: {
                     'carriers/flatrate/active': 1,
