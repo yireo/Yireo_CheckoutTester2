@@ -3,12 +3,18 @@
 namespace Yireo\CheckoutTester2\Test\Integration;
 
 use Laminas\Stdlib\Parameters;
+use Magento\Catalog\Api\ProductRepositoryInterface;
+use Magento\Checkout\Model\Session as CheckoutSession;
+use Magento\Customer\Api\CustomerRepositoryInterface;
+use Magento\Customer\Model\Session as CustomerSession;
 use Magento\Framework\App\ResourceConnection;
 use Magento\Framework\Data\Form\FormKey;
 use Magento\Framework\Event\Manager as EventManager;
 use Magento\Framework\Event\ManagerInterface as EventManagerInterface;
 use Magento\Framework\Module\Manager as ModuleManager;
 use Magento\Framework\View\LayoutInterface;
+use Magento\Quote\Api\CartRepositoryInterface;
+use Magento\Quote\Model\Quote\Item;
 use Magento\Sales\Api\Data\OrderInterface;
 use Magento\Sales\Model\Order;
 use Magento\Store\Model\StoreManagerInterface;
@@ -227,6 +233,70 @@ class MultishippingBrowseTest extends ControllerTestCase
 
         $this->assertStringContainsString('100000001', (string)$this->getResponse()->getBody());
         $this->assertSame([], $this->getDispatchedEvents(Success::EVENT_NAME));
+    }
+
+    /**
+     * @magentoConfigFixture current_store checkouttester2/settings/enabled 1
+     * @magentoConfigFixture current_store checkouttester2/settings/multishipping_enabled 1
+     * @magentoDataFixture Magento/Sales/_files/order.php
+     * @magentoDataFixture Magento/Customer/_files/customer_with_addresses.php
+     * @magentoDataFixture Magento/Catalog/_files/product_simple_without_custom_options.php
+     */
+    public function testPreviewPreservesLoggedInShoppersActiveQuote(): void
+    {
+        $customer = $this->_objectManager->get(CustomerRepositoryInterface::class)
+            ->get('customer_with_addresses@test.com');
+        $customerSession = $this->_objectManager->get(CustomerSession::class);
+        $checkoutSession = $this->_objectManager->get(CheckoutSession::class);
+        try {
+            $customerSession->setCustomerDataAsLoggedIn($customer);
+            $quote = $checkoutSession->getQuote();
+            $product = $this->_objectManager->get(ProductRepositoryInterface::class)->get('simple-2');
+            $this->assertInstanceOf(Item::class, $quote->addProduct($product, 3));
+            $quote->getShippingAddress()->setStreet('17 Preview Shipping Road')->setCity('Shipville');
+            $quote->getBillingAddress()->setStreet('42 Preview Billing Lane')->setCity('Billville');
+            $this->_objectManager->get(CartRepositoryInterface::class)->save($quote);
+            $checkoutSession->replaceQuote($quote)->resetCheckout();
+            $quoteId = (int)$quote->getId();
+            $before = $this->getPersistedCart($quoteId);
+            $this->assertSame((int)$customer->getId(), (int)$before['quote'][0]['customer_id']);
+            $this->assertSame(1, (int)$before['quote'][0]['is_active']);
+            $this->assertSame(['simple-2'], array_column($before['items'], 'sku'));
+            $this->assertSame(3.0, (float)$before['items'][0]['qty']);
+            $this->assertSame(
+                ['billing' => '42 Preview Billing Lane', 'shipping' => '17 Preview Shipping Road'],
+                array_column($before['addresses'], 'street', 'address_type')
+            );
+
+            $this->dispatch(self::URL);
+            $this->assertStringContainsString('100000001', (string)$this->getResponse()->getBody());
+            $this->assertTrue($customerSession->isLoggedIn());
+            $this->assertSame($quoteId, (int)$checkoutSession->getQuoteId());
+            $this->assertSame($before, $this->getPersistedCart($quoteId));
+        } finally {
+            $checkoutSession->clearStorage();
+            $customerSession->logout();
+        }
+    }
+
+    private function getPersistedCart(int $quoteId): array
+    {
+        $resource = $this->_objectManager->get(ResourceConnection::class);
+        $connection = $resource->getConnection();
+
+        return [
+            'quote' => $connection->fetchAll($connection->select()
+                ->from($resource->getTableName('quote'), ['customer_id', 'is_active', 'items_count', 'items_qty'])
+                ->where('entity_id = ?', $quoteId)),
+            'items' => $connection->fetchAll($connection->select()
+                ->from($resource->getTableName('quote_item'), ['item_id', 'product_id', 'sku', 'qty'])
+                ->where('quote_id = ?', $quoteId)->order('item_id')),
+            'addresses' => $connection->fetchAll($connection->select()
+                ->from($resource->getTableName('quote_address'), [
+                    'address_id', 'address_type', 'customer_address_id', 'street', 'city', 'postcode', 'country_id',
+                ])
+                ->where('quote_id = ?', $quoteId)->order(['address_type', 'address_id'])),
+        ];
     }
 
     private function setMultishippingModuleEnabled(bool $enabled): void

@@ -56,14 +56,19 @@ class GetMultishippingOrdersTest extends TestCase
         $this->assertSame(['quote_id' => 7, 'store_id' => 3], $this->filters);
     }
 
-    public function testGetLimitsNumberOfOrders()
+    public function testSelectedOrderAfterFirstFiftySiblingsIsOmitted(): void
     {
-        $order = $this->getOrderMock(42, 7, 1);
-        $this->setSearchResult([$order]);
+        $selected = $this->getOrderMock(51, 7, 1);
+        $firstPage = [];
+        foreach (range(1, 50) as $entityId) {
+            $firstPage[] = $this->getOrderMock($entityId, 7, 1);
+        }
+        $this->setSearchResult($firstPage);
+        $this->orderRepository->expects($this->once())->method('getList');
+        $this->searchCriteriaBuilder->expects($this->once())->method('setCurrentPage')->with(1);
 
-        $this->getTarget()->get($order);
-
-        $this->assertSame([Target::LIMIT], $this->pageSize);
+        $this->assertSame($firstPage, $this->getTarget()->get($selected));
+        $this->assertSame([50], $this->pageSize);
     }
 
     public function testGetSortsOrdersByEntityId()
