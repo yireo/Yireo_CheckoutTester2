@@ -12,6 +12,7 @@ namespace Yireo\CheckoutTester2\Test\Integration;
 
 use Magento\Checkout\Model\Session as CheckoutSession;
 use Magento\Framework\App\Config\MutableScopeConfigInterface;
+use Magento\Framework\App\Config\ScopeConfigInterface;
 use Magento\Framework\App\ResourceConnection;
 use Magento\Framework\App\State;
 use Magento\Framework\Data\Form\FormKey;
@@ -33,6 +34,7 @@ class BrowseTest extends ControllerTestCase
 
     private ?EventManager $originalEventManager = null;
     private array $dispatchedEvents = [];
+    private array $originalDefaultConfig = [];
 
     protected function setUp(): void
     {
@@ -47,6 +49,12 @@ class BrowseTest extends ControllerTestCase
             $this->_objectManager->addSharedInstance($this->originalEventManager, EventManager::class, true);
             $this->originalEventManager = null;
         }
+
+        $config = $this->_objectManager->get(MutableScopeConfigInterface::class);
+        foreach ($this->originalDefaultConfig as $path => $value) {
+            $config->setValue($path, $value, ScopeConfigInterface::SCOPE_TYPE_DEFAULT);
+        }
+        $this->originalDefaultConfig = [];
 
         $this->_objectManager->removeSharedInstance(Config::class);
         $this->_objectManager->get(MutableScopeConfigInterface::class)->setValue(
@@ -65,6 +73,8 @@ class BrowseTest extends ControllerTestCase
      */
     public function testIfPageFailsFromPublicIpWithoutConfiguredIp()
     {
+        $this->setDefaultConfig('checkouttester2/settings/ip', '');
+        $this->setDefaultConfig('checkouttester2/settings/trusted_proxies', '');
         $this->setServer(['REMOTE_ADDR' => '8.8.8.8']);
         $this->dispatch('/checkouttester/index/success');
         $this->assert404NotFound();
@@ -400,6 +410,19 @@ class BrowseTest extends ControllerTestCase
         }
 
         return $events;
+    }
+
+    /**
+     * Sets a default config value regardless of leftovers in the test database, restored in tearDown()
+     */
+    private function setDefaultConfig(string $path, string $value): void
+    {
+        $config = $this->_objectManager->get(MutableScopeConfigInterface::class);
+        if (!array_key_exists($path, $this->originalDefaultConfig)) {
+            $this->originalDefaultConfig[$path] = $config->getValue($path);
+        }
+
+        $config->setValue($path, $value, ScopeConfigInterface::SCOPE_TYPE_DEFAULT);
     }
 
     private function setServer(array $server): void

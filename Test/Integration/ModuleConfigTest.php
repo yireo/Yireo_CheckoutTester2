@@ -10,7 +10,7 @@
 
 namespace Yireo\CheckoutTester2\Test\Integration;
 
-use Magento\Framework\App\Config\ScopeConfigInterface;
+use Magento\Framework\App\Config\Initial as InitialConfig;
 use Magento\Framework\App\Route\ConfigInterface as RouteConfig;
 use Magento\TestFramework\Helper\Bootstrap;
 use PHPUnit\Framework\TestCase;
@@ -35,22 +35,17 @@ class ModuleConfigTest extends TestCase
 
     public function testModuleIsDisabledByDefault()
     {
-        $scopeConfig = Bootstrap::getObjectManager()->get(ScopeConfigInterface::class);
-        $this->assertSame('0', (string)$scopeConfig->getValue('checkouttester2/settings/enabled'));
+        $this->assertSame('0', $this->getDefaultSetting('enabled'));
     }
 
     public function testDefaultConfigValues()
     {
-        $scopeConfig = Bootstrap::getObjectManager()->get(ScopeConfigInterface::class);
-        $this->assertSame('1', (string)$scopeConfig->getValue('checkouttester2/settings/only_in_dev_mode'));
-        $this->assertSame('0', (string)$scopeConfig->getValue('checkouttester2/settings/order_id'));
-        $this->assertSame('', (string)$scopeConfig->getValue('checkouttester2/settings/ip'));
-        $this->assertSame('', (string)$scopeConfig->getValue('checkouttester2/settings/trusted_proxies'));
-        $this->assertSame(
-            '0',
-            (string)$scopeConfig->getValue('checkouttester2/settings/checkout_onepage_controller_success_action')
-        );
-        $this->assertSame('0', (string)$scopeConfig->getValue('checkouttester2/settings/multishipping_enabled'));
+        $this->assertSame('1', $this->getDefaultSetting('only_in_dev_mode'));
+        $this->assertSame('0', $this->getDefaultSetting('order_id'));
+        $this->assertSame('', $this->getDefaultSetting('ip'));
+        $this->assertSame('', $this->getDefaultSetting('trusted_proxies'));
+        $this->assertSame('0', $this->getDefaultSetting('checkout_onepage_controller_success_action'));
+        $this->assertSame('0', $this->getDefaultSetting('multishipping_enabled'));
     }
 
     public function testFrontendRouteIsRegistered()
@@ -65,5 +60,15 @@ class ModuleConfigTest extends TestCase
     public function testSuccessControllerCanBeInstantiated()
     {
         $this->assertInstanceOf(Success::class, Bootstrap::getObjectManager()->create(Success::class));
+    }
+
+    /**
+     * Reads the defaults from config.xml, so values saved in the test database don't matter
+     */
+    private function getDefaultSetting(string $name): string
+    {
+        $defaults = Bootstrap::getObjectManager()->get(InitialConfig::class)->getData('default');
+
+        return (string)($defaults['checkouttester2']['settings'][$name] ?? '');
     }
 }
