@@ -78,14 +78,19 @@
             "description": ""
         },
         {
+            "path": "checkouttester2/settings/multishipping_enabled",
+            "label": "Settings > Enable Multishipping Success Page",
+            "description": ""
+        },
+        {
             "path": "checkouttester2/settings/usage",
             "label": "Settings > Usage",
             "description": ""
         }
     ],
     "tests": {
-        "unit": 77,
-        "integration": 61,
-        "functional": 0
+        "unit": 104,
+        "integration": 77,
+        "functional": 12
     }
 }
