@@ -6,6 +6,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.1.0] - 03 December 2026
+### Added
+- Preview the multishipping success page at `/checkouttester/multishipping/success` without placing a new order. Enable **Enable Multishipping Success Page** to show up to 50 orders from the same quote and store (#18).
+
 ## [2.0.1] - 02 December 2026
 ### Fixed
 - Fix access being denied on dual-stack servers where the client IP arrives as an IPv4-mapped IPv6 address (like ::ffff:1.2.3.4), which never matched the IPv4 entries in Development IP or Trusted Proxies
